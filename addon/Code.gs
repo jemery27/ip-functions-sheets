@@ -20,6 +20,11 @@
  *   12/18/2026 Published as the ip-functions Editor add-on (Extensions menu).
  *              Messages are shown as notes (toasts) instead of pop-ups, so the
  *              add-on needs only the spreadsheets.currentonly permission.
+ *   12/21/2026 Marketplace review fixes: Subnet Fill and IP Fill set up an
+ *              example in the sheet (value, cell note and selection) when the
+ *              selected cell is empty or not a subnet, instead of only showing
+ *              a note; new "Insert example sheet" menu item; Help points to the
+ *              example sheet and the step-by-step help page.
  *
  * @OnlyCurrentDoc
  */
@@ -45,6 +50,7 @@ function onOpen(e) {
     .addItem('To Lower', 'TOLOWER')
     .addItem('Remove Formulas', 'REMOVE_FORMULAS')
     .addSeparator()
+    .addItem('Insert example sheet', 'INSERT_EXAMPLES')
     .addItem('Help', 'OPEN_HELP')
     .addToUi();
 }
@@ -54,7 +60,8 @@ function onInstall(e) {
 }
 
 function OPEN_HELP() {
-  note_('Function list, examples and support: ' + HELP_URL, 'ip-functions help', 30);
+  note_('To see every function and tool working, choose Extensions > ip-functions > ' +
+    'Insert example sheet. Step-by-step help: ' + HELP_URL, 'ip-functions help', 30);
 }
 
 /* ------------------------------------------------------------------ */
@@ -418,28 +425,62 @@ function alert_(message) {
   note_(message);
 }
 
+const MENU_ = 'Extensions > ip-functions > ';
+const FILL_COUNT_ = 8;
+const SUBNET_NOTE_ = 'ip-functions Subnet Fill: replace this example with your first subnet ' +
+  '(address/mask, e.g. 192.168.10.0/24). Keep this cell and the cells below it selected ' +
+  '(one cell per subnet), then choose ' + MENU_ + 'Subnet Fill.';
+const IPFILL_NOTE_ = 'ip-functions IP Fill: replace this example with your subnet ' +
+  '(address/mask, e.g. 192.168.1.0/28). Select only this cell, then choose ' + MENU_ +
+  'IP Fill. Its addresses are listed in the cells below.';
+
+/** Removes a cell note that one of the tools added, leaving the user's own notes alone. */
+function clearOurNote_(cell, text) {
+  if (cell.getNote() === text) cell.clearNote();
+}
+
 /**
  * Fills the selected column (or row) with consecutive subnets, starting from
- * the subnet in the first cell.
+ * the subnet in the first cell. When the first cell is empty, it sets up an
+ * example (subnet, cell note and selection) for the user to change.
  */
 function SUBNETFILL() {
   const range = SpreadsheetApp.getActiveRange();
-  const rows = range.getNumRows();
-  const cols = range.getNumColumns();
-  if (rows === 1 && cols === 1) {
-    alert_('Select a range that starts with a subnet such as 10.1.0.0/24.');
+  const sheet = range.getSheet();
+  const first = range.getCell(1, 1);
+  const value = String(first.getDisplayValue()).trim();
+  const single = range.getNumRows() === 1 && range.getNumColumns() === 1;
+  const fillRange = single
+    ? range.offset(0, 0, Math.min(FILL_COUNT_, sheet.getMaxRows() - range.getRow() + 1), 1)
+    : range;
+  const where = fillRange.getA1Notation();
+
+  if (value === '') {
+    first.setValue('10.0.0.0/24').setNote(SUBNET_NOTE_);
+    fillRange.activate();
+    note_('An example subnet is now in ' + first.getA1Notation() + ' and ' + where +
+      ' is selected. Change the example to your first subnet (address/mask, e.g. ' +
+      '192.168.10.0/24), then choose Subnet Fill again to fill the selected cells.', 'Subnet Fill', 30);
     return;
   }
-  const first = range.getCell(1, 1).getValue();
-  let current;
-  try {
-    current = String(first).trim();
-    if (!parse_(current).hasMask) throw new Error('Needs a /mask: ' + current);
-  } catch (err) {
-    alert_('Subnet Fill: ' + err.message);
+  let p = null;
+  try { p = parse_(value); } catch (err) { /* reported below */ }
+  if (!p || !p.hasMask) {
+    first.activate();
+    note_(first.getA1Notation() + ' holds "' + value + '", but Subnet Fill starts from a subnet ' +
+      'with a /mask, such as 10.1.0.0/24. Change it and choose Subnet Fill again, or select an ' +
+      'empty cell and choose Subnet Fill to get an example.', 'Subnet Fill', 30);
     return;
   }
-  const count = rows > 1 ? rows : cols;
+  if (single) {
+    fillRange.activate();
+    note_(where + ' is selected: ' + fillRange.getNumRows() + ' subnets starting with ' + value +
+      '. Choose Subnet Fill again to fill them, or change the selection first to fill more ' +
+      'or fewer cells. Cells in the selection are overwritten.', 'Subnet Fill', 30);
+    return;
+  }
+  const count = range.getNumRows() > 1 ? range.getNumRows() : range.getNumColumns();
+  let current = value;
   const list = [current];
   try {
     for (let i = 1; i < count; i++) {
@@ -447,42 +488,59 @@ function SUBNETFILL() {
       list.push(current);
     }
   } catch (err) {
-    alert_('Subnet Fill stopped: ' + err.message);
+    note_('Subnet Fill stopped: ' + err.message + ' Nothing was changed.', 'Subnet Fill', 20);
     return;
   }
-  if (rows > 1) {
-    range.offset(0, 0, rows, 1).setValues(list.map(function (s) { return [s]; }));
+  if (range.getNumRows() > 1) {
+    range.offset(0, 0, count, 1).setValues(list.map(function (s) { return [s]; }));
   } else {
-    range.offset(0, 0, 1, cols).setValues([list]);
+    range.offset(0, 0, 1, count).setValues([list]);
   }
+  clearOurNote_(first, SUBNET_NOTE_);
 }
 
 /**
  * Lists every address from the selected cell's address to the end of its
- * subnet, in the cells below it.
+ * subnet, in the cells below it. When the cell is empty, it sets up an example
+ * subnet and cell note for the user to change.
  */
 function IPFILL_UTIL() {
   const range = SpreadsheetApp.getActiveRange();
+  const cell = range.getCell(1, 1);
+  const A1 = cell.getA1Notation();
   if (range.getNumRows() !== 1 || range.getNumColumns() !== 1) {
-    alert_('Select one cell that holds a subnet such as 10.1.2.0/28.');
+    cell.activate();
+    note_('IP Fill works from one cell, so only ' + A1 + ' is selected now. If it holds your ' +
+      'subnet, choose IP Fill again; if it is empty, IP Fill puts an example there first.', 'IP Fill', 30);
+    return;
+  }
+  const value = String(cell.getDisplayValue()).trim();
+  if (value === '') {
+    cell.setValue('10.0.0.0/29').setNote(IPFILL_NOTE_);
+    note_('An example subnet is now in ' + A1 + '. Change it to your subnet (address/mask, ' +
+      'e.g. 192.168.1.0/28), then choose IP Fill again to list its addresses below it.', 'IP Fill', 30);
     return;
   }
   let list;
   try {
-    list = IPFILL(range.getValue()).slice(1);
+    if (!parse_(value).hasMask) throw new Error('it needs a /mask');
+    list = IPFILL(value).slice(1);
   } catch (err) {
-    alert_('IP Fill: ' + err.message);
+    note_(A1 + ' holds "' + value + '", but IP Fill needs a subnet with a /mask such as ' +
+      '10.1.2.0/28 (' + err.message + '). Change it and choose IP Fill again.', 'IP Fill', 30);
     return;
   }
   if (list.length === 0) return;
   const target = range.offset(1, 0, list.length, 1);
   const used = target.getValues().some(function (r) { return !isBlank_(r[0]); });
   if (used) {
-    alert_('IP Fill needs the ' + list.length + ' cells below ' + range.getA1Notation() +
-      ' to be empty. Clear them and run IP Fill again; nothing was changed.');
+    target.activate();
+    note_('IP Fill needs the ' + list.length + ' selected cells below ' + A1 +
+      ' to be empty. Clear them and choose IP Fill again on ' + A1 + '; nothing was changed.', 'IP Fill', 30);
     return;
   }
   target.setValues(list);
+  clearOurNote_(cell, IPFILL_NOTE_);
 }
 
 /**
@@ -507,6 +565,11 @@ function IPSORT() {
       bad.push(String(v));
     }
   });
+  if (keyed.every(function (k) { return k.ip === Infinity; }) && bad.length === 0) {
+    note_('Select the rows to sort. The first column of the selection must hold IP addresses or ' +
+      'subnets such as 10.0.0.1 or 10.1.0.0/24; whole rows move together.', 'IP Sort', 30);
+    return;
+  }
   if (bad.length) {
     alert_('IP Sort: these are not valid IP addresses, nothing was changed: ' + bad.slice(0, 10).join(', '));
     return;
@@ -548,4 +611,82 @@ function TOLOWER() {
 function REMOVE_FORMULAS() {
   const range = SpreadsheetApp.getActiveRange();
   range.copyTo(range, { contentsOnly: true });
+}
+
+/**
+ * Adds a sheet that demonstrates every function and menu tool, with
+ * instructions in the sheet itself.
+ */
+function INSERT_EXAMPLES() {
+  const ss = SpreadsheetApp.getActive();
+  let name = 'ip-functions examples';
+  for (let n = 2; ss.getSheetByName(name); n++) name = 'ip-functions examples ' + n;
+  const sh = ss.insertSheet(name);
+  const W = 7;
+  const rows = [];
+  const bold = [];
+  const add = function (cells, isBold) {
+    const row = cells.slice();
+    while (row.length < W) row.push('');
+    rows.push(row);
+    if (isBold) bold.push(rows.length);
+    return rows.length;
+  };
+  const show = function (f) { return "'" + f; }; // formula shown as text
+
+  add(['ip-functions examples'], true);
+  add(['Type your own subnets in column A (address/mask, e.g. 192.168.1.0/24). Columns B to G update automatically.']);
+  add([]);
+  add(['Subnet', 'Network', 'Broadcast', 'Mask', 'Usable hosts', 'Next subnet', 'Inside 10.0.0.0/8?'], true);
+  ['10.1.2.0/24', '192.168.10.77/26', '172.16.0.0/22', '10.200.0.1/30'].forEach(function (s) {
+    const r = rows.length + 1;
+    add([s, '=IPNETWORK(A' + r + ')', '=IPBROADCAST(A' + r + ')', '=IPMASK(A' + r + ')',
+      '=IPHOSTS(A' + r + ')', '=IPNEXTNET(A' + r + ')', '=IPISIN(A' + r + ',"10.0.0.0/8")']);
+  });
+  add([]);
+  add(['More functions', 'Result', 'Formula used'], true);
+  [
+    ['Add to an address', '=IPADD("10.1.2.250",10)'],
+    ['One octet', '=IPOCTET("10.1.2.3",3)'],
+    ['Mask length', '=IPMASKLEN("10.1.2.0/27")'],
+    ['Wildcard mask', '=IPMASKWILD("10.1.2.0/27")'],
+    ['Address without mask', '=IPADDR("10.1.2.3/24")'],
+    ['Is it valid?', '=IPVALID("10.1.2.300")'],
+    ['To a number', '=IPDD2DEC("10.1.2.3")'],
+    ['From a number', '=IPDEC2DD(167838211)'],
+    ['To hex', '=IPDD2HEX("10.1.2.3")'],
+    ['To binary', '=IPDD2BIN("10.1.2.3")'],
+    ['From binary', '=IPBIN2DD("00001010000000010000001000000011")'],
+    ['List a subnet (spills down)', '=IPFILL("10.9.9.0/30")']
+  ].forEach(function (x) { add([x[0], x[1], show(x[1])]); });
+  add([]);
+  add([]);
+  add([]);
+  add([]);
+  const t = add(['Menu tools: try each one on the cells below'], true);
+  const d = t + 5; // first demo row
+  add(['1. Subnet Fill: select A' + d + ':A' + (d + 7) + ', then choose ' + MENU_ + 'Subnet Fill.']);
+  add(['2. IP Fill: select C' + d + ', then choose ' + MENU_ + 'IP Fill (list addresses below).']);
+  add(['3. IP Sort: select E' + d + ':E' + (d + 5) + ', then choose ' + MENU_ + 'IP Sort.']);
+  add(['Subnet Fill', '', 'IP Fill', '', 'IP Sort'], true);
+  const sortMe = ['10.0.0.20', '192.168.1.1', '10.0.0.3', '172.16.5.4', '10.0.0.100', '10.0.0.9'];
+  sortMe.forEach(function (ip, i) {
+    add([i === 0 ? '10.50.0.0/24' : '', '', i === 0 ? '10.60.0.0/29' : '', '', ip]);
+  });
+  add([]);
+  add([]);
+  add(['Help: ' + HELP_URL]);
+  // The IPFILL example spills 4 rows down column B, so the spare rows above stay empty.
+
+  sh.getRange(1, 1, rows.length, W).setValues(rows);
+  bold.forEach(function (r) { sh.getRange(r, 1, 1, W).setFontWeight('bold'); });
+  sh.getRange(1, 1).setFontSize(14);
+  sh.getRange(t + 4, 1, 1, W).setBackground('#e0f2f1');
+  sh.getRange(4, 1, 1, W).setBackground('#e0f2f1');
+  sh.setColumnWidth(1, 200);
+  sh.setColumnWidths(2, W - 1, 140);
+  sh.activate();
+  sh.getRange('A5').activate();
+  note_('Added the sheet "' + name + '". Change the subnets in column A, or follow the steps ' +
+    'under "Menu tools" to try Subnet Fill, IP Fill and IP Sort.', 'ip-functions', 20);
 }
