@@ -1,6 +1,6 @@
 # ip-functions for Google Sheets
 
-IPv4 subnet formulas (`=IPNETWORK`, `=IPISIN`, `=IPFILL`, …) and tools (Subnet Fill, IP Fill, IP Sort) for Google Sheets, published as the unlisted **ip-functions** Editor add-on. **[Install it from the Google Workspace Marketplace](https://workspace.google.com/marketplace/app/ipfunctions/367195827367)** (unlisted, so it does not appear in search). The Excel version lives in [jemery27/ip-functions](https://github.com/jemery27/ip-functions).
+IPv4 subnet formulas (`=IPNETWORK`, `=IPISIN`, `=IPFILL`, …) and tools (Subnet Fill, IP Fill, IP Sort) for Google Sheets, published as the **ip-functions** Editor add-on. **[Install it from the Google Workspace Marketplace](https://workspace.google.com/marketplace/app/ipfunctions/367195827367)**. The Excel version lives in [jemery27/ip-functions](https://github.com/jemery27/ip-functions).
 
 ## Layout
 
@@ -44,10 +44,10 @@ The live pages are served from the Excel repo, not this one.
 2. Google Cloud console, project `ip-functions` → Google Workspace Marketplace SDK → **App Configuration**: set the Apps Script version to the new number, then Save. Reload the page to confirm the new number stuck.
 3. Marketplace SDK → **Store Listing**: update the descriptions or screenshots if the features changed. Keep ™ on Google product names and the trademark footnote in the detailed description. If the page says the draft is in review and can't be edited, click **Cancel review** first.
 4. Click **Publish**. The page should show "Updates published". The app is already approved, so version 3 went live this way with no new review. If the button says **Submit for review** instead, click that; the page should show "Review submitted".
-5. Check the [public listing](https://workspace.google.com/marketplace/app/ipfunctions/367195827367). The app is unlisted, so this link is the only way to find it.
+5. Check the [public listing](https://workspace.google.com/marketplace/app/ipfunctions/367195827367). The app is listed, so it can also be found by searching the Marketplace; the **Unlisted** box in App Configuration controls this.
 6. Commit and push this repo.
 
-If a review is needed, Google emails the decision. An approved version publishes automatically to the unlisted listing. If it is rejected, fix every item in the email. Earlier reviews flagged:
+If a review is needed, Google emails the decision. An approved version publishes automatically. If it is rejected, fix every item in the email. Earlier reviews flagged:
 - Missing trademark attribution.
 - Tools that needed data in a format the add-on didn't set up.
 - Help that wasn't step-by-step.
