@@ -1,6 +1,6 @@
 # ip-functions for Google Sheets
 
-IPv4 subnet formulas (`=IPNETWORK`, `=IPISIN`, `=IPFILL`, …) and tools (Subnet Fill, IP Fill, IP Sort) for Google Sheets, published as the unlisted **ip-functions** Editor add-on. The Excel version lives in [jemery27/ip-functions](https://github.com/jemery27/ip-functions).
+IPv4 subnet formulas (`=IPNETWORK`, `=IPISIN`, `=IPFILL`, …) and tools (Subnet Fill, IP Fill, IP Sort) for Google Sheets, published as the unlisted **ip-functions** Editor add-on. **[Install it from the Google Workspace Marketplace](https://workspace.google.com/marketplace/app/ipfunctions/367195827367)** (unlisted, so it does not appear in search). The Excel version lives in [jemery27/ip-functions](https://github.com/jemery27/ip-functions).
 
 ## Layout
 
