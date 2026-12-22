@@ -25,6 +25,8 @@
  *              selected cell is empty or not a subnet, instead of only showing
  *              a note; new "Insert example sheet" menu item; Help points to the
  *              example sheet and the step-by-step help page.
+ *   12/22/2026 Menu item "Help" renamed "How to use ip-functions": Google adds its
+ *              own Help item to every add-on menu.
  *
  * @OnlyCurrentDoc
  */
@@ -51,7 +53,7 @@ function onOpen(e) {
     .addItem('Remove Formulas', 'REMOVE_FORMULAS')
     .addSeparator()
     .addItem('Insert example sheet', 'INSERT_EXAMPLES')
-    .addItem('Help', 'OPEN_HELP')
+    .addItem('How to use ip-functions', 'OPEN_HELP')
     .addToUi();
 }
 
@@ -61,7 +63,7 @@ function onInstall(e) {
 
 function OPEN_HELP() {
   note_('To see every function and tool working, choose Extensions > ip-functions > ' +
-    'Insert example sheet. Step-by-step help: ' + HELP_URL, 'ip-functions help', 30);
+    'Insert example sheet. Step-by-step help: ' + HELP_URL, 'How to use ip-functions', 30);
 }
 
 /* ------------------------------------------------------------------ */

@@ -50,6 +50,7 @@ Google emails the decision, usually within a few days. An approved version publi
 - Missing trademark attribution.
 - Tools that needed data in a format the add-on didn't set up.
 - Help that wasn't step-by-step.
+- Two Help items in the menu. Google adds its own, so ours must not be called "Help".
 
 Then publish another version and resubmit.
 
